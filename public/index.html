@@ -43,7 +43,6 @@ footer a{color:var(--verde2);font-weight:700}
 <section class="hero"><h1 id="t1"></h1><p id="t2"></p></section>
 <main><div class="card">
 <form id="f"><input id="code" placeholder="Cole seu código de rastreio" autocomplete="off" required><button>Rastrear</button></form>
-<p class="hint">Funciona com Correios, Shopee, AliExpress, Shein, Jadlog, J&amp;T e outras.</p>
 <div id="res"></div></div></main>
 <footer id="ft"></footer>
 <script>
@@ -78,12 +77,11 @@ const detect=c=>CONFIG.transportadoras.find(t=>t.re.test(c))||CONFIG.universal;
 async function go(code){
  code=code.replace(/\s/g,'').toUpperCase();const r=$('#res');r.style.display='block';
  if(code.length<8){r.innerHTML='<p class="err">Código muito curto. Confira e tente de novo.</p>';return}
- const t=detect(code);let ev=[],et=-1;
+ let ev=[],et=-1;
  let aviso='';if(CONFIG.apiUrl){r.innerHTML='<p class="hint">Buscando seu pedido...</p>';try{const j=await (await fetch(CONFIG.apiUrl+'?codigo='+code)).json();ev=j.eventos||[];et=j.etapa??-1;if(j.erro)aviso='Não foi possível consultar agora. Tente de novo em instantes.'}catch(e){aviso='Não foi possível consultar agora. Tente de novo em instantes.'}if(!ev.length&&!aviso)aviso='Ainda não há movimentações para este código. Isso é normal nas primeiras horas após a postagem.'}
- r.innerHTML=`<div class="carrier"><div class="dot" style="background:${t.cor}">${t.sigla}</div><div><small>Transportadora</small><b>${t.nome}</b><small>${code}</small></div></div>
+ r.innerHTML=`<div class="carrier"><div class="dot" style="background:var(--verde2)"><svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">${ic[0]}</svg></div><div><small>Código de rastreio</small><b>${code}</b></div></div>
  <div class="steps">${CONFIG.etapas.map((n,i)=>`<div class="step ${i<=et?'on':''}"><i><svg viewBox="0 0 24 24">${ic[i]}</svg></i>${n}</div>`).join('')}</div>
- ${aviso?`<p class="hint" style="margin:0 0 16px">${aviso}</p>`:''}${ev.length?`<div class="tl">${ev.map(e=>`<div><b>${e.status}</b><small>${e.data||''} ${e.local?'· '+e.local:''}</small></div>`).join('')}</div>`:''}
- <a class="btn alt" target="_blank" rel="noopener" href="${t.url(code)}">Conferir no site oficial</a>
+ ${aviso?`<p class="hint" style="margin:0 0 16px">${aviso}</p>`:''}${ev.length?`<div class="tl">${ev.map(e=>`<div><b>${e.status}</b><small>${e.data||''} ${e.local?'· '+e.local:''}</small>${e.destino?`<small style="display:block;opacity:1;color:var(--verde2);font-weight:700">→ Encaminhado para ${e.destino}</small>`:''}</div>`).join('')}</div>`:''}
  ${CONFIG.whatsapp?`<a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent('Olá! Preciso de ajuda com o rastreio '+code)}">Preciso de ajuda</a>`:''}`;
 }
 $('#f').onsubmit=e=>{e.preventDefault();go($('#code').value)};
