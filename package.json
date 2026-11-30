@@ -1,1 +1,5 @@
-{"name":"vorx-rastreio","version":"1.0.0"}
+{
+  "name": "vorx-rastreio",
+  "version": "1.0.0",
+  "type": "module"
+}
