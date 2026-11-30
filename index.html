@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rastreie seu pedido | Loja Vorx</title>
+<style>
+:root{--verde:#A3BF3C;--verde2:#239867;--cinza:#313539;--preto:#000;--branco:#fff;--bg:#f4f5f2}
+*{box-sizing:border-box;margin:0}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--cinza);min-height:100vh}
+header{background:var(--branco);padding:16px;text-align:center;border-bottom:3px solid var(--verde)}
+header img{height:34px}
+.hero{background:var(--cinza);color:#fff;padding:44px 16px 90px;text-align:center}
+.hero h1{font-size:clamp(24px,5vw,38px);margin-bottom:8px}
+.hero h1 span{color:var(--verde)}
+.hero p{opacity:.8;max-width:520px;margin:auto}
+main{max-width:640px;margin:-60px auto 40px;padding:0 16px}
+.card{background:#fff;border-radius:16px;padding:22px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1 1 220px;padding:15px;font-size:16px;border:2px solid #dde0d8;border-radius:10px;text-transform:uppercase;outline:none}
+input:focus{border-color:var(--verde2)}
+button{flex:0 0 auto;padding:15px 26px;font-size:16px;font-weight:700;background:var(--verde);color:#000;border:0;border-radius:10px;cursor:pointer;transition:.2s}
+button:hover{background:var(--verde2);color:#fff}
+.hint{font-size:13px;opacity:.65;margin-top:10px}
+#res{margin-top:18px;display:none}
+.carrier{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--bg);margin-bottom:18px}
+.carrier .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800}
+.carrier small{display:block;opacity:.6}
+.steps{display:flex;justify-content:space-between;margin:6px 0 20px;position:relative}
+.steps:before{content:"";position:absolute;top:22px;left:12%;right:12%;height:3px;background:#dde0d8}
+.step{flex:1;text-align:center;font-size:12px;position:relative}
+.step i{width:44px;height:44px;margin:0 auto 6px;border-radius:50%;background:#dde0d8;display:grid;place-items:center;color:#fff}
+.step.on i{background:var(--verde2)}
+.step svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tl{border-left:3px solid var(--verde);margin:0 0 18px 8px;padding-left:16px}
+.tl div{margin-bottom:12px;font-size:14px}.tl b{display:block}.tl small{opacity:.6}
+.btn{display:block;text-align:center;text-decoration:none;padding:15px;border-radius:10px;font-weight:700;background:var(--cinza);color:#fff;margin-top:8px}
+.btn:hover{background:var(--verde2)}
+.btn.alt{background:#fff;color:var(--cinza);border:2px solid var(--cinza)}
+.err{color:#b3261e;font-weight:600}
+footer{text-align:center;padding:20px;font-size:13px;opacity:.7}
+footer a{color:var(--verde2);font-weight:700}
+</style></head><body>
+<header><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAWgAAABqCAIAAAAeOFw9AAAAhklEQVR42u3BgQAAAADDoPlTH+ECVQEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwDv6kAAbZnnVUAAAAASUVORK5CYII=" alt="Vorx"></header>
+<section class="hero"><h1 id="t1"></h1><p id="t2"></p></section>
+<main><div class="card">
+<form id="f"><input id="code" placeholder="Cole seu código de rastreio" autocomplete="off" required><button>Rastrear</button></form>
+<div id="res"></div></div></main>
+<footer id="ft"></footer>
+<script>
+/* ===== PERSONALIZE AQUI ===== */
+const CONFIG={
+ titulo:'Rastreie seu <span>pedido</span>',
+ subtitulo:'Digite o código que enviamos por e-mail ou WhatsApp e acompanhe sua entrega.',
+ whatsapp:'5577999999999',            // seu WhatsApp com DDI+DDD (ou deixe '')
+ lojaUrl:'https://lojavorx.com.br/',
+ // Opcional: URL do seu servidor/API de rastreio que devolva JSON:
+ // {"eventos":[{"data":"01/12 10:30","status":"Objeto postado","local":"São Paulo"}],"etapa":1}
+ // etapa: 0=postado 1=em trânsito 2=saiu p/ entrega 3=entregue. Deixe '' para só abrir o site oficial.
+ apiUrl:'/api/rastreio',
+ etapas:['Postado','Em trânsito','Saiu p/ entrega','Entregue'],
+ transportadoras:[ // ordem importa: a 1ª que casar vence
+  {nome:'Correios',sigla:'C',cor:'#F5B800',re:/^[A-Z]{2}\d{9}BR$/,url:c=>`https://www.linkcorreios.com.br/?id=${c}`},
+  {nome:'Shopee Xpress',sigla:'S',cor:'#EE4D2D',re:/^(BR\d{11,15}[A-Z]?|SPXBR[A-Z0-9]+)$/,url:c=>`https://spx.com.br/track?${c}`},
+  {nome:'AliExpress / Cainiao',sigla:'A',cor:'#E62E04',re:/^(LP\d{12,16}|AE[A-Z0-9]{10,})$/,url:c=>`https://global.cainiao.com/newDetail.htm?mailNoList=${c}`},
+  {nome:'China Post (internacional)',sigla:'CN',cor:'#0B8043',re:/^[A-Z]{2}\d{9}CN$/,url:c=>`https://t.17track.net/pt#nums=${c}`},
+  {nome:'Shein',sigla:'SH',cor:'#000',re:/^(SHEIN|SH|SHBR)[A-Z0-9]{8,}$/,url:c=>`https://t.17track.net/pt#nums=${c}`},
+  {nome:'Jadlog',sigla:'J',cor:'#D2232A',re:/^\d{14}$/,url:c=>`https://t.17track.net/pt#nums=${c}`},
+  {nome:'J&T Express',sigla:'JT',cor:'#D6001C',re:/^(JT|JD)[A-Z0-9]{10,}$/,url:c=>`https://t.17track.net/pt#nums=${c}`}
+ ],
+ universal:{nome:'Transportadora não identificada',sigla:'?',cor:'#313539',url:c=>`https://t.17track.net/pt#nums=${c}`}
+};
+/* ===== FIM DA PERSONALIZAÇÃO ===== */
+const $=s=>document.querySelector(s);
+$('#t1').innerHTML=CONFIG.titulo;$('#t2').textContent=CONFIG.subtitulo;
+$('#ft').innerHTML=`<a href="${CONFIG.lojaUrl}">Voltar para a loja</a>`+(CONFIG.whatsapp?` · <a href="https://wa.me/${CONFIG.whatsapp}" target="_blank" rel="noopener">Falar no WhatsApp</a>`:'');
+const ic=['<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>','<path d="M1 6h13v10H1zM14 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>','<path d="M12 22s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>','<path d="M20 6L9 17l-5-5"/>'];
+const detect=c=>CONFIG.transportadoras.find(t=>t.re.test(c))||CONFIG.universal;
+async function go(code){
+ code=code.replace(/\s/g,'').toUpperCase();const r=$('#res');r.style.display='block';
+ if(code.length<8){r.innerHTML='<p class="err">Código muito curto. Confira e tente de novo.</p>';return}
+ let ev=[],et=-1;
+ let aviso='';if(CONFIG.apiUrl){r.innerHTML='<p class="hint">Buscando seu pedido...</p>';try{const j=await (await fetch(CONFIG.apiUrl+'?codigo='+code)).json();ev=j.eventos||[];et=j.etapa??-1;if(j.erro)aviso='Não foi possível consultar agora. Tente de novo em instantes.'}catch(e){aviso='Não foi possível consultar agora. Tente de novo em instantes.'}if(!ev.length&&!aviso)aviso='Ainda não há movimentações para este código. Isso é normal nas primeiras horas após a postagem.'}
+ r.innerHTML=`<div class="carrier"><div class="dot" style="background:var(--verde2)"><svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">${ic[0]}</svg></div><div><small>Código de rastreio</small><b>${code}</b></div></div>
+ <div class="steps">${CONFIG.etapas.map((n,i)=>`<div class="step ${i<=et?'on':''}"><i><svg viewBox="0 0 24 24">${ic[i]}</svg></i>${n}</div>`).join('')}</div>
+ ${aviso?`<p class="hint" style="margin:0 0 16px">${aviso}</p>`:''}${ev.length?`<div class="tl">${ev.map(e=>`<div><b>${e.status}</b><small>${e.data||''} ${e.local?'· '+e.local:''}</small>${e.destino?`<small style="display:block;opacity:1;color:var(--verde2);font-weight:700">→ Encaminhado para ${e.destino}</small>`:''}</div>`).join('')}</div>`:''}
+ ${CONFIG.whatsapp?`<a class="btn alt" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent('Olá! Preciso de ajuda com o rastreio '+code)}">Preciso de ajuda</a>`:''}`;
+}
+$('#f').onsubmit=e=>{e.preventDefault();go($('#code').value)};
+const q=new URLSearchParams(location.search).get('codigo');if(q){$('#code').value=q;go(q)}
+</script></body></html>
