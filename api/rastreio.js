@@ -2,6 +2,24 @@
 const API = 'https://api.17track.net/track/v2.2';
 const H = () => ({ '17token': process.env.TRACK17_KEY, 'Content-Type': 'application/json' });
 const post = async (path, body) => (await fetch(`${API}/${path}`, { method: 'POST', headers: H(), body: JSON.stringify(body) })).json();
+const SPX = /^(BR\d{11,14}[A-Z]?|SPXBR[A-Z0-9]+)$/;
+let spxCache, spxInfo = {};
+// O 17track confundiu o código da Shopee com a Loggi. Aqui descobrimos o código da SPX Brasil na lista oficial deles.
+async function spxCarrier() {
+  if (process.env.TRACK17_SPX_CARRIER) return Number(process.env.TRACK17_SPX_CARRIER);
+  if (spxCache !== undefined) return spxCache;
+  try {
+    const list = await (await fetch('https://res.17track.net/asset/carrier/info/apicarrier.all.json')).json();
+    const arr = (Array.isArray(list) ? list : Object.values(list)).filter(c => c && c.key);
+    const nome = c => String(c._name || c.name || '');
+    const cand = arr.filter(c => /spx|shopee/i.test(nome(c)));
+    const br = cand.filter(c => /brazil|brasil|\bBR\b/i.test(JSON.stringify(c)));
+    const pick = br[0] || null;
+    spxInfo = { candidatos: cand.slice(0, 8).map(c => [c.key, nome(c)]), escolhido: pick ? [pick.key, nome(pick)] : null };
+    spxCache = pick ? Number(pick.key) : null;
+  } catch (e) { spxInfo = { erro: 'lista indisponivel' }; spxCache = null; }
+  return spxCache;
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ETAPA = { InfoReceived: 0, InTransit: 1, AvailableForPickup: 2, OutForDelivery: 2, Delivered: 3 };
 const TXT = { InfoReceived: 'Objeto postado', InTransit: 'Em trânsito', OutForDelivery: 'Saiu para entrega', Delivered: 'Entregue', AvailableForPickup: 'Disponível para retirada', DeliveryFailure: 'Falha na entrega', Exception: 'Problema na entrega' };
@@ -24,15 +42,20 @@ async function correios(code) {
 }
 
 async function track17(code, debug) {
-  const reg = await post('register', [{ number: code }]); // se já estiver registrado, só recusa e seguimos
+  const spx = SPX.test(code) ? await spxCarrier() : null;
+  const reg = await post('register', [spx ? { number: code, carrier: spx } : { number: code }]); // se já estiver registrado, só recusa e seguimos
   let r;
+  if (spx) { // se o 17track registrou com outra transportadora, troca para a SPX
+    r = await post('gettrackinfo', [{ number: code }]);
+    if (r?.data?.accepted?.[0]?.carrier !== spx) { await post('changecarrier', [{ number: code, carrier: spx }]); await sleep(3000); }
+  }
   for (let i = 0; i < 3; i++) { // código novo leva alguns segundos para ser buscado
     r = await post('gettrackinfo', [{ number: code }]);
     const ok = r?.data?.accepted?.[0]?.track_info?.tracking?.providers?.some(p => p.events?.length);
     if (ok) break;
-    if (i < 2) await sleep(2500);
+    if (i < 2) await sleep(3000);
   }
-  if (debug) return { debug: { reg, r } };
+  if (debug) return { debug: { spx, spxInfo, reg, r } };
   const info = r?.data?.accepted?.[0]?.track_info;
   if (!info) return { eventos: [], etapa: -1 };
   const st = info.latest_status?.status || 'NotFound';
@@ -42,6 +65,8 @@ async function track17(code, debug) {
   if (!eventos.length && TXT[st]) eventos.push({ data: '', status: TXT[st], local: '', destino: '' });
   return { eventos, etapa: ETAPA[st] ?? (eventos.length ? 1 : -1) };
 }
+
+export const config = { maxDuration: 30 };
 
 export default async function handler(req, res) {
   const code = String(req.query.codigo || '').replace(/\s/g, '').toUpperCase();
