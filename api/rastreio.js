@@ -45,9 +45,20 @@ async function track17(code, debug) {
   const spx = SPX.test(code) ? await spxCarrier() : null;
   const reg = await post('register', [spx ? { number: code, carrier: spx } : { number: code }]); // se já estiver registrado, só recusa e seguimos
   let r;
+  const dbg = {};
+  const mudou = () => r?.data?.accepted?.[0]?.carrier !== spx;
   if (spx) { // se o 17track registrou com outra transportadora, troca para a SPX
     r = await post('gettrackinfo', [{ number: code }]);
-    if (r?.data?.accepted?.[0]?.carrier !== spx) { await post('changecarrier', [{ number: code, carrier: spx }]); await sleep(3000); }
+    if (mudou()) {
+      dbg.changecarrier = await post('changecarrier', [{ number: code, carrier: spx }]);
+      await sleep(2000);
+      r = await post('gettrackinfo', [{ number: code }]);
+      if (mudou()) { // troca recusada: apaga o registro e registra de novo já com a SPX
+        dbg.deltrack = await post('deltrack', [{ number: code }]);
+        dbg.register2 = await post('register', [{ number: code, carrier: spx }]);
+        await sleep(3000);
+      }
+    }
   }
   for (let i = 0; i < 3; i++) { // código novo leva alguns segundos para ser buscado
     r = await post('gettrackinfo', [{ number: code }]);
@@ -55,7 +66,7 @@ async function track17(code, debug) {
     if (ok) break;
     if (i < 2) await sleep(3000);
   }
-  if (debug) return { debug: { spx, spxInfo, reg, r } };
+  if (debug) return { debug: { spx, spxInfo, dbg, reg, r } };
   const info = r?.data?.accepted?.[0]?.track_info;
   if (!info) return { eventos: [], etapa: -1 };
   const st = info.latest_status?.status || 'NotFound';
