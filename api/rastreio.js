@@ -13,12 +13,12 @@ const fmtIso = s => { const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})T(
 // Correios (fonte 1): a mesma consulta que o site oficial usa, com origem e destino de cada movimentação.
 async function correiosOficial(code, dbg) {
   try {
-    const r = await fetch(`https://proxyapp.correios.com.br/v1/sro-rastro/${code}`, { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0' } });
+    const r = await fetch(`https://proxyapp.correios.com.br/v1/sro-rastro/${code}`, { headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0', Origin: 'https://rastreamento.correios.com.br', Referer: 'https://rastreamento.correios.com.br/' } });
     const j = await r.json();
     dbg.oficial = j;
     const ev = j?.objetos?.[0]?.eventos;
     if (!ev?.length) return null;
-    const end = u => { const e = u?.endereco; return e?.cidade ? `${e.cidade} - ${e.uf || ''}`.replace(/ - $/, '') : ''; };
+    const end = u => { const e = u?.endereco; return e?.cidade ? `${u.tipo ? u.tipo + ' - ' : ''}${e.cidade} - ${e.uf || ''}`.replace(/ - $/, '') : ''; };
     const eventos = ev.slice(0, 20).map(e => ({ data: fmtIso(e.dtHrCriado), status: e.descricao, local: end(e.unidade), destino: end(e.unidadeDestino) }));
     return { eventos, etapa: etapaPorTexto(eventos[0].status) };
   } catch (e) { dbg.oficial = 'falhou'; return null; }

@@ -75,7 +75,7 @@ const CONFIG={
  whatsapp:'5511920390054',
  lojaUrl:'https://lojavorx.com.br/',
  apiUrl:'/api/rastreio',
- etapas:['Postado','Enviado','Saiu p/ entrega','Entregue'],
+ etapas:['Postado','Em trânsito','Saiu p/ entrega','Entregue'],
  mostrarInicial:5, // quantas movimentações aparecem antes do botão "Ver mais"
  mensagensCarregando:['Procurando seu pedido','Consultando a transportadora','Organizando as informações'],
  // Movimentações que NÃO aparecem para o cliente (aduana, mensagens internas em inglês etc.)
@@ -83,17 +83,25 @@ const CONFIG={
 };
 /* ===== FIM DA PERSONALIZAÇÃO ===== */
 /*FN*/
+const UN=/unidade|centro|cdd|ctce|ctc|ag[eê]ncia|log[ií]stica|tratamento|distribui|hub|esta[cç][aã]o/i;
 const PEQ=['de','da','do','das','dos','e'];
 const ACC={brasilia:'Brasília',sao:'São',jose:'José',goiania:'Goiânia',belem:'Belém',maceio:'Maceió',florianopolis:'Florianópolis',vitoria:'Vitória',joao:'João',luis:'Luís',ribeirao:'Ribeirão',uberlandia:'Uberlândia',niteroi:'Niterói',macapa:'Macapá',cuiaba:'Cuiabá',maringa:'Maringá',taubate:'Taubaté',jundiai:'Jundiaí',paraiba:'Paraíba',pocos:'Poços',guaruja:'Guarujá',conceicao:'Conceição',gravatai:'Gravataí',santo:'Santo',aparecida:'Aparecida'};
 function cidade(s){
  s=String(s||'').replace(/\s+/g,' ').trim();if(s.length<4)return'';
  const p=s.split(' - ');
- if(p.length>1&&/unidade|centro|cdd|ctce|ctc|ag[eê]ncia|log[ií]stica|tratamento|distribui|hub|esta[cç][aã]o/i.test(p[0]))s=p.slice(1).join(' - ');
+ if(p.length>1&&UN.test(p[0]))s=p.slice(1).join(' - ');
  s=s.replace(/\s*[\/,]\s*([A-Za-z]{2})$/,' - $1');
  const q=s.split(' - ');
  const uf=q.length>1&&/^[A-Za-z]{2}$/.test(q[q.length-1])?q.pop().toUpperCase():'';
  const nome=q.join(' - ').toLowerCase().split(' ').map((w,i)=>ACC[w]||(i&&PEQ.includes(w)?w:w.charAt(0).toUpperCase()+w.slice(1))).join(' ');
  return uf?nome+' - '+uf:nome;
+}
+// Mantém o tipo da unidade: "Unidade de Tratamento, Brasília - DF"
+function unidade(s){
+ s=String(s||'').replace(/\s+/g,' ').trim();if(s.length<4)return'';
+ const p=s.split(' - ');
+ if(p.length>1&&UN.test(p[0])){const tipo=p[0].toLowerCase().split(' ').map((w,i)=>i&&PEQ.includes(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');return tipo+', '+cidade(s)}
+ return cidade(s);
 }
 function achaCidade(x){const m=x.match(/([\p{Lu}][\p{L}' ]*? - [A-Z]{2})\b/u);return m?cidade(m[1]):''}
 function fmtData(d){const m=String(d||'').match(/(\d{2})\/(\d{2})\/(\d{4}),?\s*(\d{2}:\d{2})/);return m?`${m[1]}/${m[2]}/${m[3]} às ${m[4]}`:String(d||'')}
@@ -102,14 +110,14 @@ function fmtData(d){const m=String(d||'').match(/(\d{2})\/(\d{2})\/(\d{4}),?\s*(
 function traduzir(e){
  const x=String(e.status||'').replace(/\s+/g,' ').trim();
  if(!x||CONFIG.ocultar.some(r=>r.test(x)))return null;
- const loc=cidade(e.local)||achaCidade(x),dst=cidade(e.destino);
+ const loc=cidade(e.local)||achaCidade(x),locU=unidade(e.local)||loc,dstU=unidade(e.destino);
  let t=1,titulo,det='';
  if(/n[aã]o (foi )?(poss[ií]vel )?entreg|tentativa|ausente|n[aã]o localizado|desconhecido|devolvi|devolu[cç]/i.test(x)){t=4;titulo='Problema na entrega';det=x}
  else if(/entregue|delivered/i.test(x)){t=3;titulo='Entregue';det=loc?'Em '+loc:''}
  else if(/saiu para entrega|rota de entrega|rota para entrega|out for delivery/i.test(x)){t=2;titulo='Saiu para entrega';det=loc}
  else if(/aguardando retirada|dispon[ií]vel para retirada|pronto para retirada/i.test(x)){t=2;titulo='Disponível para retirada';det=loc}
  else if(/postado|coletado|posted/i.test(x)){t=0;titulo='Postado';det=loc?'Origem: '+loc:''}
- else if(/transfer[eê]ncia|encaminhad/i.test(x)){titulo=dst?'Enviado para '+dst:'Em transferência';det=loc?'Saiu de '+loc:''}
+ else if(/transfer[eê]ncia|encaminhad/i.test(x)){titulo=dstU?'Enviado para '+dstU:'Em transferência';det=locU?'Saiu de '+locU:''}
  else if(/chegou|recebid|chegada/i.test(x)){titulo=loc?'Chegou em '+loc:'Chegou ao centro de distribuição'}
  else if(/saiu d|sa[ií]da|despach|deixou/i.test(x)){titulo=loc?'Saiu de '+loc:'Despachado'}
  else titulo=x;
