@@ -35,8 +35,13 @@ button{font-family:inherit}
 .carrier{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--bg);margin-bottom:18px}
 .carrier .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--verde2)}
 .carrier small{display:block;opacity:.6}
+.carrier .pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 10px;border-radius:999px;background:#e3f3ea;color:var(--verde2);font-size:12px;font-weight:700}
+.carrier .pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.carrier .pill.p-andamento:before{animation:pulse 1.4s ease-in-out infinite}
+.carrier .pill.p-prob{background:#fdeedd;color:#d97706}
+@keyframes pulse{50%{opacity:.25}}
 .steps{display:flex;justify-content:space-between;margin:6px 0 22px;position:relative}
-.steps:before{content:"";position:absolute;top:20px;left:10%;right:10%;height:3px;background:#dde0d8}
+.steps:before{content:"";position:absolute;top:20px;left:12.5%;right:12.5%;height:3px;background:#dde0d8}
 .step{flex:1;text-align:center;font-size:11px;line-height:1.2;position:relative}
 .step i{width:40px;height:40px;margin:0 auto 6px;border-radius:50%;background:#dde0d8;display:grid;place-items:center;color:#fff;font-style:normal}
 .step.on i{background:var(--verde2)}
@@ -75,8 +80,7 @@ const CONFIG={
  whatsapp:'5511920390054',
  lojaUrl:'https://lojavorx.com.br/',
  apiUrl:'/api/rastreio',
- etapas:['Postado','Enviado','Em trânsito','Saiu p/ entrega','Entregue'],
- movimentosParaTransito:3, // quantas movimentações até o status virar "Em trânsito" (antes disso fica "Enviado")
+ etapas:['Postado','Enviado','Saiu p/ entrega','Entregue'],
  mostrarInicial:5, // quantas movimentações aparecem antes do botão "Ver mais"
  mensagensCarregando:['Procurando seu pedido','Consultando a transportadora','Organizando as informações'],
  // Movimentações que NÃO aparecem para o cliente (aduana, mensagens internas em inglês etc.)
@@ -128,12 +132,18 @@ function traduzir(e){
  else titulo=x;
  return{t,pre,titulo,det,d:fmtData(e.data)};
 }
-// 0 Postado, 1 Enviado, 2 Em trânsito, 3 Saiu p/ entrega, 4 Entregue
+// 0 Postado, 1 Enviado (inclui o trânsito), 2 Saiu p/ entrega, 3 Entregue
 function etapaDe(ev){
  if(!ev.length||ev[0].pre)return-1;
- const t=ev[0].t;if(t===3)return 4;if(t===2)return 3;
- const n=ev.filter(e=>e.t===1||e.t===4).length;
- return n===0?0:n<CONFIG.movimentosParaTransito?1:2;
+ const t=ev[0].t;if(t===3)return 3;if(t===2)return 2;
+ return ev.some(e=>e.t===1||e.t===4)?1:0;
+}
+// Texto do status que aparece no topo, junto do código
+function statusDe(ev,et){
+ if(!ev.length)return null;
+ if(ev[0].pre)return{txt:'Preparando',cls:'p-andamento'};
+ if(ev[0].t===4)return{txt:'Problema na entrega',cls:'p-prob'};
+ return[{txt:'Postado',cls:''},{txt:'Em trânsito',cls:'p-andamento'},{txt:'Saiu para entrega',cls:'p-andamento'},{txt:'Entregue',cls:''}][et]||null;
 }
 function limpar(ev){
  const out=[];
@@ -147,7 +157,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 $('#t1').innerHTML=CONFIG.titulo;$('#t2').textContent=CONFIG.subtitulo;
 $('#ft').innerHTML=`<a href="${CONFIG.lojaUrl}">Voltar para a loja</a>`+(CONFIG.whatsapp?` · <a href="https://wa.me/${CONFIG.whatsapp}" target="_blank" rel="noopener">Falar no WhatsApp</a>`:'');
 const ic=['<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>','<path d="M1 6h13v10H1zM14 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>','<path d="M12 22s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>','<path d="M20 6L9 17l-5-5"/>','<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>'];
-const stepIc=[ic[0],'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',ic[1],ic[2],ic[3]];
+const stepIc=[ic[0],'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',ic[2],ic[3]];
+const icCarrinho='<path d="M3 3l3.5 1.5L10 17"/><rect x="9" y="4" width="7" height="5" rx="1"/><rect x="10.5" y="10" width="8" height="5" rx="1"/><path d="M10 17h11"/><circle cx="12" cy="19.5" r="2"/>';
 const loader=m=>`<div class="load"><div class="ring"><svg viewBox="0 0 24 24">${ic[0]}</svg></div><p id="lm">${m}</p></div>`;
 async function go(code){
  code=code.replace(/\s/g,'').toUpperCase();const r=$('#res'),b=$('#btn');r.style.display='block';
@@ -161,10 +172,10 @@ async function go(code){
  await sleep(Math.max(0,900-(Date.now()-t0)));
  clearInterval(iv);b.disabled=false;b.textContent='Rastrear';
  const ev=limpar(raw);
- et=etapaDe(ev);
+ et=etapaDe(ev);const st=statusDe(ev,et);
  if(!ev.length&&!aviso)aviso='Ainda não há movimentações para este código. Isso é normal nas primeiras horas após a postagem.';
  const n=CONFIG.mostrarInicial;
- r.innerHTML=`<div class="carrier"><div class="dot"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff">${ic[0]}</svg></div><div><small>Código de rastreio</small><b>${esc(code)}</b></div></div>
+ r.innerHTML=`<div class="carrier"><div class="dot"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff">${icCarrinho}</svg></div><div><small>Código de rastreio</small><b>${esc(code)}</b>${st?`<div><span class="pill ${st.cls}">${st.txt}</span></div>`:''}</div></div>
  <div class="steps">${CONFIG.etapas.map((s,k)=>`<div class="step ${k<=et?'on':''}"><i><svg class="ic" viewBox="0 0 24 24">${stepIc[k]}</svg></i>${s}</div>`).join('')}</div>
  ${aviso?`<p class="hint" style="margin:0 0 16px">${aviso}</p>`:''}
  ${ev.length?`<div class="tl">${ev.map((e,k)=>`<div class="ev t${e.t} ${k===0?'now':''} ${k>=n?'oculto':''}"><div class="ico"><svg viewBox="0 0 24 24">${ic[e.t]}</svg></div><div><b>${esc(e.titulo)}</b>${e.det?`<span>${esc(e.det)}</span>`:''}<small>${esc(e.d)}</small></div></div>`).join('')}</div>`:''}
