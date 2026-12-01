@@ -80,7 +80,10 @@ const CONFIG={
  mostrarInicial:5, // quantas movimentações aparecem antes do botão "Ver mais"
  mensagensCarregando:['Procurando seu pedido','Consultando a transportadora','Organizando as informações'],
  // Movimentações que NÃO aparecem para o cliente (aduana, mensagens internas em inglês etc.)
- ocultar:[/aduan|autoridade|importa[cç][aã]o autorizada|fiscaliza/i,/system reminder|not in use/i,/^(parcel|order|package|your|the) /i,/carregado e deixar[aá]|separa[cç][aã]o no centro/i]
+ ocultar:[/aduan|autoridade|importa[cç][aã]o autorizada|fiscaliza/i,/system reminder|not in use/i,/^(parcel|order|package|your|the) /i,/carregado e deixar[aá]|separa[cç][aã]o no centro/i,
+  /slstn|logistic partners|\b(has been|have been|sending request|is being|was created)\b/i, // textos internos em inglês
+  /n[aã]o conseguimos coletar|remetente n[aã]o preparou|motorista localizado|aguardar a realiza[cç][aã]o da coleta/i // tentativas de coleta da Shopee
+ ]
 };
 /* ===== FIM DA PERSONALIZAÇÃO ===== */
 /*FN*/
@@ -112,21 +115,22 @@ function traduzir(e){
  const x=String(e.status||'').replace(/\s+/g,' ').trim();
  if(!x||CONFIG.ocultar.some(r=>r.test(x)))return null;
  const loc=cidade(e.local)||achaCidade(x),locU=unidade(e.local)||loc,dstU=unidade(e.destino);
- let t=1,titulo,det='';
+ let t=1,titulo,det='',pre=false;
  if(/n[aã]o (foi )?(poss[ií]vel )?entreg|tentativa|ausente|n[aã]o localizado|desconhecido|devolvi|devolu[cç]/i.test(x)){t=4;titulo='Problema na entrega';det=x}
  else if(/entregue|delivered/i.test(x)){t=3;titulo='Entregue';det=loc?'Em '+loc:''}
  else if(/saiu para entrega|rota de entrega|rota para entrega|out for delivery/i.test(x)){t=2;titulo='Saiu para entrega';det=loc}
  else if(/aguardando retirada|dispon[ií]vel para retirada|pronto para retirada/i.test(x)){t=2;titulo='Disponível para retirada';det=loc}
+ else if(/prepara[cç][aã]o|preparando/i.test(x)){t=0;pre=true;titulo='Preparando seu pedido'}
  else if(/postado|coletado|posted/i.test(x)){t=0;titulo='Postado';det=loc?'Origem: '+loc:''}
  else if(/transfer[eê]ncia|encaminhad/i.test(x)){titulo=dstU?'Enviado para '+dstU:'Em transferência';det=locU?'Saiu de '+locU:''}
  else if(/chegou|recebid|chegada/i.test(x)){titulo=loc?'Chegou em '+loc:'Chegou ao centro de distribuição'}
  else if(/saiu d|sa[ií]da|despach|deixou/i.test(x)){titulo=loc?'Saiu de '+loc:'Despachado'}
  else titulo=x;
- return{t,titulo,det,d:fmtData(e.data)};
+ return{t,pre,titulo,det,d:fmtData(e.data)};
 }
 // 0 Postado, 1 Enviado, 2 Em trânsito, 3 Saiu p/ entrega, 4 Entregue
 function etapaDe(ev){
- if(!ev.length)return-1;
+ if(!ev.length||ev[0].pre)return-1;
  const t=ev[0].t;if(t===3)return 4;if(t===2)return 3;
  const n=ev.filter(e=>e.t===1||e.t===4).length;
  return n===0?0:n<CONFIG.movimentosParaTransito?1:2;
