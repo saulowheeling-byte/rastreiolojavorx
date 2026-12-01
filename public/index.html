@@ -148,6 +148,13 @@ function statusDe(ev,et){
 function limpar(ev){
  const out=[];
  (ev||[]).forEach(e=>{const r=traduzir(e);if(!r)return;const u=out[out.length-1];if(u&&u.titulo===r.titulo&&u.det===r.det)return;out.push(r)});
+ // Acrescenta \"Enviado\" logo depois de \"Postado\" (a lista é do mais novo p/ o mais antigo)
+ if(out.length>1&&!out[0].pre&&!out.some(e=>e.titulo==='Enviado')){
+  const ip=out.findIndex(e=>e.t===0&&!e.pre);
+  const pos=ip>0?ip:out.length; // acima do Postado; se não houver Postado, no fim
+  const ref=out[pos-1];
+  if(ref&&ref.t!==0)out.splice(pos,0,{t:1,pre:false,titulo:'Enviado',det:'',d:ref.d});
+ }
  return out;
 }
 /*ENDFN*/
@@ -157,8 +164,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 $('#t1').innerHTML=CONFIG.titulo;$('#t2').textContent=CONFIG.subtitulo;
 $('#ft').innerHTML=`<a href="${CONFIG.lojaUrl}">Voltar para a loja</a>`+(CONFIG.whatsapp?` · <a href="https://wa.me/${CONFIG.whatsapp}" target="_blank" rel="noopener">Falar no WhatsApp</a>`:'');
 const ic=['<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>','<path d="M1 6h13v10H1zM14 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>','<path d="M12 22s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>','<path d="M20 6L9 17l-5-5"/>','<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>'];
-const stepIc=[ic[0],'<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/>',ic[2],ic[3]];
-const icCarrinho='<path d="M3 3l3.5 1.5L10 17"/><rect x="9" y="4" width="7" height="5" rx="1"/><rect x="10.5" y="10" width="8" height="5" rx="1"/><path d="M10 17h11"/><circle cx="12" cy="19.5" r="2"/>';
+const stepIc=[ic[0],ic[1],ic[2],ic[3]];
+const icCarrinho='<path d="M3 6v12M6.5 6v12M10 6v12M13 6v12M16.5 6v12M21 6v12"/>';
 const loader=m=>`<div class="load"><div class="ring"><svg viewBox="0 0 24 24">${ic[0]}</svg></div><p id="lm">${m}</p></div>`;
 async function go(code){
  code=code.replace(/\s/g,'').toUpperCase();const r=$('#res'),b=$('#btn');r.style.display='block';
