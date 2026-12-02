@@ -141,8 +141,10 @@ function traduzir(e){
 // 0 Postado, 1 Enviado (inclui o trânsito), 2 Saiu p/ entrega, 3 Entregue
 function etapaDe(ev){
  if(!ev.length||ev[0].pre)return-1;
- const t=ev[0].t;if(t===3)return 3;if(t===2)return 2;
- return ev.some(e=>e.t===1||e.t===4)?1:0;
+ // Usa a etapa mais avançada já alcançada; um "problema" (t=4) não faz a barra voltar
+ let m=0;
+ ev.forEach(e=>{const k=e.t===3?3:e.t===2?2:(e.t===1||e.t===4)?1:0;if(k>m)m=k});
+ return m;
 }
 // Texto do status que aparece no topo, junto do código
 function statusDe(ev,et){
