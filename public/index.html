@@ -35,11 +35,13 @@ button{font-family:inherit}
 .carrier{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--bg);margin-bottom:18px}
 .carrier .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--verde2)}
 .carrier small{display:block;opacity:.6}
-.ped{border:1px solid #e6e8ea;border-radius:12px;padding:14px;margin-bottom:18px;font-size:14px}
-.ped h3{margin:0 0 10px;font-size:15px}
-.ped .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #f0f1f2}
-.ped .row:first-of-type{border-top:0}
-.ped .row span{opacity:.6;flex:none}.ped .row b{text-align:right;font-weight:600}
+.ped{border:1px solid #e6e8ea;border-radius:12px;padding:10px 12px;margin-bottom:16px;font-size:13px;line-height:1.35}
+.ped h3{margin:0 0 4px;font-size:14px}
+.ped .row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid #f0f1f2}
+.ped .row span{opacity:.6;flex:none;min-width:48px}.ped .row b{text-align:right;font-weight:600}
+.aviso{display:flex;gap:10px;margin:0 0 16px;padding:12px;border-radius:12px;background:#fff4e5;border:1px solid #f6d3a2;color:#7a4a05;font-size:13px;line-height:1.4}
+.aviso svg{flex:none;width:20px;height:20px;stroke:#d97706;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.aviso b{display:block;color:#b45309;font-size:14px;margin-bottom:2px}.aviso em{font-style:normal;font-weight:600}
 .share{display:block;width:100%;margin:0 0 12px;padding:11px;border:1px solid #cfd3d6;border-radius:10px;background:#fff;font:inherit;font-weight:600;cursor:pointer}
 .carrier .pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 10px;border-radius:999px;background:#e3f3ea;color:var(--verde2);font-size:12px;font-weight:700}
 .carrier .pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
@@ -178,9 +180,17 @@ const ic=['<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>
 const stepIc=[ic[0],ic[1],ic[2],ic[3]];
 const icCarrinho='<path d="M3 6v12M6.5 6v12M10 6v12M13 6v12M16.5 6v12M21 6v12"/>';
 const fmtDataPedido=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?`${m[3]}/${m[2]}/${m[1]}`:''};
-const pedidoHtml=p=>{const e=p.entrega||{},end=[e.bairro,[e.cidade,e.uf].filter(Boolean).join(' - ')].filter(Boolean).join(', ');
+const pedidoHtml=p=>{const e=p.entrega||{},cid=[e.cidade,e.uf].filter(Boolean).join(' - '),end=[e.bairro,cid].filter(Boolean).join(', ')+(e.cep?' · CEP '+e.cep:'');
+ const d=fmtDataPedido(p.data).replace(/(\d{2})$/,'$1'),dc=d?d.slice(0,6)+d.slice(8):'';
  const row=(k,v)=>v?`<div class="row"><span>${k}</span><b>${esc(v)}</b></div>`:'';
- return `<div class="ped"><h3>${p.cliente?'Olá, '+esc(p.cliente)+'! ':''}Dados do seu pedido</h3>${row('Pedido','#'+p.numero)}${row('Data',fmtDataPedido(p.data))}${row('Itens',(p.itens||[]).map(i=>i.qtd+'x '+i.nome).join(', '))}${row('Entrega em',end)}${row('CEP',e.cep)}</div>`};
+ return `<div class="ped"><h3>${p.cliente?'Olá, '+esc(p.cliente)+'!':'Seu pedido'}</h3>${row('Pedido','#'+p.numero+(dc?' · '+dc:''))}${row('Itens',(p.itens||[]).map(i=>i.qtd+'x '+i.nome).join(', '))}${row('Entrega',end)}</div>`};
+// Orientação para o cliente quando houve problema na entrega
+const avisoHtml=ev=>{if(!ev[0]||ev[0].t!==4)return'';const m=ev[0].det||'';
+ let msg='Por favor, aguarde. Será realizada nova tentativa de entrega.';
+ if(/endere[cç]o|n[aã]o localizado|desconhecido|inexistente/i.test(m))msg='Confira se o endereço está completo e fale com a gente para combinarmos a nova entrega.';
+ else if(/recus/i.test(m))msg='O destinatário recusou o recebimento. Fale com a gente para resolvermos.';
+ else if(/devolvi|devolu[cç]/i.test(m))msg='O objeto está sendo devolvido. Fale com a gente para resolvermos.';
+ return `<div class="aviso"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><div><b>Tentativa de entrega não concluída</b>${m?`<em>${esc(m.replace(/^objeto /i,'Objeto '))}</em><br>`:''}${msg}</div></div>`};
 const loader=m=>`<div class="load"><div class="ring"><svg viewBox="0 0 24 24">${ic[0]}</svg></div><p id="lm">${m}</p></div>`;
 async function go(code){
  code=code.replace(/\s/g,'').toUpperCase();const r=$('#res'),b=$('#btn');r.style.display='block';
@@ -203,6 +213,7 @@ async function go(code){
  r.innerHTML=`<div class="carrier"><div class="dot"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff">${icCarrinho}</svg></div><div><small>Código de rastreio</small><b>${esc(code)}</b>${st?`<div><span class="pill ${st.cls}">${st.txt}</span></div>`:''}</div></div>
  ${ped?pedidoHtml(ped):''}
  <div class="steps">${CONFIG.etapas.map((s,k)=>{const w=ev[0]&&ev[0].t===4&&k===et&&et>=1;return `<div class="step ${k<=et?'on':''} ${w?'warn':''}"><i><svg class="ic" viewBox="0 0 24 24">${w?'<path d="M12 6v8M12 18h.01"/>':stepIc[k]}</svg></i>${s}</div>`}).join('')}</div>
+ ${avisoHtml(ev)}
  ${aviso?`<p class="hint" style="margin:0 0 16px">${aviso}</p>`:''}
  ${ev.length?`<div class="tl">${ev.map((e,k)=>`<div class="ev t${e.t} ${k===0?'now':''} ${k>=n?'oculto':''}"><div class="ico"><svg viewBox="0 0 24 24">${ic[e.t]}</svg></div><div><b>${esc(e.titulo)}</b>${e.det?`<span>${esc(e.det)}</span>`:''}<small>${esc(e.d)}</small></div></div>`).join('')}</div>`:''}
  ${ev.length>n?`<button class="mais" id="mais">Ver mais movimentações (${ev.length-n})</button>`:''}
