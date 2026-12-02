@@ -51,6 +51,9 @@ button{font-family:inherit}
 .step{flex:1;text-align:center;font-size:11px;line-height:1.2;position:relative}
 .step i{width:40px;height:40px;margin:0 auto 6px;border-radius:50%;background:#dde0d8;display:grid;place-items:center;color:#fff;font-style:normal}
 .step.on i{background:var(--verde2)}
+.step.warn{color:#d97706;font-weight:700}
+.step.warn i{background:#d97706;animation:alerta 1.6s ease-out infinite}
+@keyframes alerta{0%{box-shadow:0 0 0 0 rgba(217,119,6,.5)}70%,100%{box-shadow:0 0 0 12px rgba(217,119,6,0)}}
 svg.ic{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tl{margin:0 0 6px}
 .ev{display:flex;gap:12px;padding-bottom:16px;position:relative}
@@ -199,7 +202,7 @@ async function go(code){
  const n=CONFIG.mostrarInicial;
  r.innerHTML=`<div class="carrier"><div class="dot"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff">${icCarrinho}</svg></div><div><small>Código de rastreio</small><b>${esc(code)}</b>${st?`<div><span class="pill ${st.cls}">${st.txt}</span></div>`:''}</div></div>
  ${ped?pedidoHtml(ped):''}
- <div class="steps">${CONFIG.etapas.map((s,k)=>`<div class="step ${k<=et?'on':''}"><i><svg class="ic" viewBox="0 0 24 24">${stepIc[k]}</svg></i>${s}</div>`).join('')}</div>
+ <div class="steps">${CONFIG.etapas.map((s,k)=>{const w=ev[0]&&ev[0].t===4&&k===et&&et>=1;return `<div class="step ${k<=et?'on':''} ${w?'warn':''}"><i><svg class="ic" viewBox="0 0 24 24">${w?'<path d="M12 6v8M12 18h.01"/>':stepIc[k]}</svg></i>${s}</div>`}).join('')}</div>
  ${aviso?`<p class="hint" style="margin:0 0 16px">${aviso}</p>`:''}
  ${ev.length?`<div class="tl">${ev.map((e,k)=>`<div class="ev t${e.t} ${k===0?'now':''} ${k>=n?'oculto':''}"><div class="ico"><svg viewBox="0 0 24 24">${ic[e.t]}</svg></div><div><b>${esc(e.titulo)}</b>${e.det?`<span>${esc(e.det)}</span>`:''}<small>${esc(e.d)}</small></div></div>`).join('')}</div>`:''}
  ${ev.length>n?`<button class="mais" id="mais">Ver mais movimentações (${ev.length-n})</button>`:''}
