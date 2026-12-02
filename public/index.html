@@ -35,6 +35,12 @@ button{font-family:inherit}
 .carrier{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;background:var(--bg);margin-bottom:18px}
 .carrier .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--verde2)}
 .carrier small{display:block;opacity:.6}
+.ped{border:1px solid #e6e8ea;border-radius:12px;padding:14px;margin-bottom:18px;font-size:14px}
+.ped h3{margin:0 0 10px;font-size:15px}
+.ped .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #f0f1f2}
+.ped .row:first-of-type{border-top:0}
+.ped .row span{opacity:.6;flex:none}.ped .row b{text-align:right;font-weight:600}
+.share{display:block;width:100%;margin:0 0 12px;padding:11px;border:1px solid #cfd3d6;border-radius:10px;background:#fff;font:inherit;font-weight:600;cursor:pointer}
 .carrier .pill{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 10px;border-radius:999px;background:#e3f3ea;color:var(--verde2);font-size:12px;font-weight:700}
 .carrier .pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .carrier .pill.p-andamento:before{animation:pulse 1.4s ease-in-out infinite}
@@ -166,6 +172,10 @@ $('#ft').innerHTML=`<a href="${CONFIG.lojaUrl}">Voltar para a loja</a>`+(CONFIG.
 const ic=['<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>','<path d="M1 6h13v10H1zM14 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>','<path d="M12 22s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>','<path d="M20 6L9 17l-5-5"/>','<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>'];
 const stepIc=[ic[0],ic[1],ic[2],ic[3]];
 const icCarrinho='<path d="M3 6v12M6.5 6v12M10 6v12M13 6v12M16.5 6v12M21 6v12"/>';
+const fmtDataPedido=d=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');return m?`${m[3]}/${m[2]}/${m[1]}`:''};
+const pedidoHtml=p=>{const e=p.entrega||{},end=[e.bairro,[e.cidade,e.uf].filter(Boolean).join(' - ')].filter(Boolean).join(', ');
+ const row=(k,v)=>v?`<div class="row"><span>${k}</span><b>${esc(v)}</b></div>`:'';
+ return `<div class="ped"><h3>${p.cliente?'Olá, '+esc(p.cliente)+'! ':''}Dados do seu pedido</h3>${row('Pedido','#'+p.numero)}${row('Data',fmtDataPedido(p.data))}${row('Itens',(p.itens||[]).map(i=>i.qtd+'x '+i.nome).join(', '))}${row('Entrega em',end)}${row('CEP',e.cep)}</div>`};
 const loader=m=>`<div class="load"><div class="ring"><svg viewBox="0 0 24 24">${ic[0]}</svg></div><p id="lm">${m}</p></div>`;
 async function go(code){
  code=code.replace(/\s/g,'').toUpperCase();const r=$('#res'),b=$('#btn');r.style.display='block';
@@ -174,22 +184,28 @@ async function go(code){
  let i=0;r.innerHTML=loader(CONFIG.mensagensCarregando[0]);
  const iv=setInterval(()=>{i=(i+1)%CONFIG.mensagensCarregando.length;const l=$('#lm');if(l)l.textContent=CONFIG.mensagensCarregando[i]},1800);
  const t0=Date.now();let raw=[],et=-1,aviso='';
+ const pedP=fetch('/api/pedido?codigo='+encodeURIComponent(code)).then(x=>x.json()).then(x=>x.pedido).catch(()=>null);
  try{const j=await (await fetch(CONFIG.apiUrl+'?codigo='+encodeURIComponent(code))).json();raw=j.eventos||[];et=j.etapa??-1;if(j.erro)aviso='Não foi possível consultar agora. Tente de novo em instantes.'}
  catch(e){aviso='Não foi possível consultar agora. Tente de novo em instantes.'}
+ const ped=await pedP;
  await sleep(Math.max(0,900-(Date.now()-t0)));
+ history.replaceState(null,'','/'+code);
  clearInterval(iv);b.disabled=false;b.textContent='Rastrear';
  const ev=limpar(raw);
  et=etapaDe(ev);const st=statusDe(ev,et);
  if(!ev.length&&!aviso)aviso='Ainda não há movimentações para este código. Isso é normal nas primeiras horas após a postagem.';
  const n=CONFIG.mostrarInicial;
  r.innerHTML=`<div class="carrier"><div class="dot"><svg class="ic" viewBox="0 0 24 24" style="stroke:#fff">${icCarrinho}</svg></div><div><small>Código de rastreio</small><b>${esc(code)}</b>${st?`<div><span class="pill ${st.cls}">${st.txt}</span></div>`:''}</div></div>
+ ${ped?pedidoHtml(ped):''}
  <div class="steps">${CONFIG.etapas.map((s,k)=>`<div class="step ${k<=et?'on':''}"><i><svg class="ic" viewBox="0 0 24 24">${stepIc[k]}</svg></i>${s}</div>`).join('')}</div>
  ${aviso?`<p class="hint" style="margin:0 0 16px">${aviso}</p>`:''}
  ${ev.length?`<div class="tl">${ev.map((e,k)=>`<div class="ev t${e.t} ${k===0?'now':''} ${k>=n?'oculto':''}"><div class="ico"><svg viewBox="0 0 24 24">${ic[e.t]}</svg></div><div><b>${esc(e.titulo)}</b>${e.det?`<span>${esc(e.det)}</span>`:''}<small>${esc(e.d)}</small></div></div>`).join('')}</div>`:''}
  ${ev.length>n?`<button class="mais" id="mais">Ver mais movimentações (${ev.length-n})</button>`:''}
+ <button class="share" id="share">Compartilhar este rastreio</button>
  ${CONFIG.whatsapp?`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent('Olá! Preciso de ajuda com o rastreio '+code)}">Preciso de ajuda</a>`:''}`;
+ const sh=$('#share');if(sh)sh.onclick=async()=>{const u=location.origin+'/'+code;try{if(navigator.share)await navigator.share({title:'Rastreio do pedido',url:u});else{await navigator.clipboard.writeText(u);sh.textContent='Link copiado!'}}catch(e){}};
  const m=$('#mais');if(m)m.onclick=()=>{document.querySelectorAll('.ev.oculto').forEach(x=>x.classList.remove('oculto'));m.remove()};
 }
 $('#f').onsubmit=e=>{e.preventDefault();go($('#code').value)};
-const q=new URLSearchParams(location.search).get('codigo');if(q){$('#code').value=q;go(q)}
+const q=new URLSearchParams(location.search).get('codigo')||(location.pathname.slice(1).match(/^[A-Za-z0-9]{8,40}$/)||[])[0];if(q){$('#code').value=q;go(q)}
 </script></body></html>
